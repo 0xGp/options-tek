@@ -28,17 +28,19 @@ export function PositionsBoard() {
   usePaperAutoSettle(true);
 
   const mode = hydrated ? tradeMode : "paper";
+  const live = mode === "elysium";
+  const modeLabel = live ? "Live" : "Paper";
   const connected = hydrated && walletConnected;
 
   return (
     <>
     <CloseReceiptToast />
     <DeskChrome
-      title={mode === "elysium" ? "Elysium P&L" : "Paper P&L"}
+      title={`${modeLabel} P&L`}
       subtitle={
-        mode === "elysium"
-          ? "Elysium mainnet book — same auto close + leverage P&L. Green = credit."
-          : "Paper book with Hyperliquid marks. Green = credit / profit."
+        live
+          ? "Live Elysium mainnet book — same floor, TP, term, and leverage P&L as Paper. Green = credit."
+          : "Paper sim book with Hyperliquid marks. Same rules as Live. Green = credit / profit."
       }
       actions={
         <>
@@ -55,11 +57,11 @@ export function PositionsBoard() {
               onClick={connectWallet}
               className="rounded-lg border border-white/20 px-4 py-2.5 text-[13px] font-medium text-white/80 hover:border-white/40"
             >
-              Start paper
+              Connect
             </button>
           ) : (
             <span className="rounded-lg border border-white/15 px-3 py-2 font-[family-name:var(--font-mono-face)] text-[12px] text-white/55">
-              Paper · {walletLabel}
+              {modeLabel} · {walletLabel}
             </span>
           )}
         </>

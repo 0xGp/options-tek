@@ -73,6 +73,7 @@ type TradeState = {
   disconnectWallet: () => void;
   setPaperMode: (on: boolean) => void;
   setTradeMode: (mode: TradeMode) => void;
+  setEngineOnline: (online: boolean) => void;
   clearLastClose: () => void;
   openPosition: (args: OpenArgs) => Position;
   closePosition: (id: string, mark?: number, reason?: CloseReason) => CloseReceipt | null;
@@ -149,6 +150,7 @@ export const useTradeStore = create<TradeState>()(
           tradeMode,
           paperMode: tradeMode === "paper",
         }),
+      setEngineOnline: (engineOnline) => set({ engineOnline }),
       clearLastClose: () => set({ lastClose: null }),
       openPosition: (args) => {
         const lev = Math.max(1, args.leverage);

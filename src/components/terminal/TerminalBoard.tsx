@@ -20,10 +20,11 @@ import {
 } from "@/store/tradeStore";
 
 /**
- * Paper-trade desk:
+ * Trading desk — Paper or Live (Elysium mainnet):
  * - Tokens + marks: Hyperliquid metaAndAssetCtxs
- * - Activity: Hyperliquid recentTrades (real wallets)
- * - Independent scroll on left / ticket / bottom; chart pane stays put
+ * - Activity: Hyperliquid recentTrades
+ * - Same P&L / floor / TP / term logic in both modes
+ * - Live tries on-chain open; falls back to Live sim book if RPC/contracts offline
  */
 export function TerminalBoard() {
   const {
@@ -115,51 +116,57 @@ export function TerminalBoard() {
   const long = side === "call";
   const sizeNotional = budget * leverage;
 
+  const live = tradeMode === "elysium";
+  const modeLabel = live ? "Live" : "Paper";
+
   const onSubmit = async () => {
     if (!walletConnected) {
       connectWallet();
       return;
     }
-    if (!market || mark <= 0) return;
+    if (!market || mark <= 0 || submitting) return;
     setSubmitting(true);
     let chainTx: string | undefined;
-    if (tradeMode === "elysium") {
-      try {
-        const res = await fetch("/api/perps/testnet/open", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            symbol: market.symbol,
-            side: long ? "long" : "short",
-            entry: mark,
-            margin: budget,
-            leverage,
-          }),
-        });
-        const data = (await res.json()) as {
-          ok?: boolean;
-          txHash?: string;
-          simOnly?: boolean;
-        };
-        if (data.ok && data.txHash) chainTx = data.txHash;
-      } catch {
-        // Fall through — still book Elysium sim position locally.
+    try {
+      if (live) {
+        try {
+          const res = await fetch("/api/perps/live/open", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              symbol: market.symbol,
+              side: long ? "long" : "short",
+              entry: mark,
+              margin: budget,
+              leverage,
+            }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            txHash?: string;
+            simOnly?: boolean;
+          };
+          if (data.ok && data.txHash) chainTx = data.txHash;
+        } catch {
+          // Fall through — still book Live venue locally with identical P&L rules.
+        }
       }
+      openPosition({
+        marketId: market.id,
+        symbol: market.symbol,
+        side: long ? "long" : "short",
+        entry: mark,
+        leverage,
+        margin: budget,
+        strike: strike || mark,
+        days,
+        hardFloor,
+        venue: tradeMode,
+        chainTx,
+      });
+    } finally {
+      window.setTimeout(() => setSubmitting(false), 350);
     }
-    openPosition({
-      marketId: market.id,
-      symbol: market.symbol,
-      side: long ? "long" : "short",
-      entry: mark,
-      leverage,
-      margin: budget,
-      strike: strike || mark,
-      days,
-      hardFloor,
-      venue: tradeMode,
-      chainTx,
-    });
-    window.setTimeout(() => setSubmitting(false), 400);
   };
 
   return (
@@ -207,7 +214,7 @@ export function TerminalBoard() {
               </span>
             </span>
             <span className="hidden lg:inline text-white/35">
-              HL marks · paper P&amp;L
+              HL marks · {modeLabel} P&amp;L
             </span>
           </div>
         </div>
@@ -254,7 +261,7 @@ export function TerminalBoard() {
                 />
               </label>
               <p className="text-[10px] text-white/35">
-                Hyperliquid perps · paper trade
+                Hyperliquid perps · Paper / Live
               </p>
             </div>
             <ul
@@ -515,30 +522,33 @@ export function TerminalBoard() {
               label="Auto close"
               value={`floor · +100% TP · ${days}d≈${days * 30}s`}
             />
-            <Row label="Mode" value="Paper" />
+            <Row
+              label="Mode"
+              value={live ? "Live · Elysium" : "Paper · sim"}
+            />
           </dl>
 
           <div className="mt-auto space-y-2 border-t border-white/10 p-3">
             <button
               type="button"
               onClick={onSubmit}
-              disabled={submitting || !market}
+              disabled={submitting || (!!walletConnected && !market)}
               className={`flex w-full items-center justify-center rounded-lg py-3 text-[14px] font-semibold disabled:opacity-60 ${
                 long ? "bg-call text-[#0b0b0b]" : "bg-put text-white"
               }`}
             >
               {submitting
-                ? tradeMode === "elysium"
-                  ? "Sending Elysium…"
+                ? live
+                  ? "Sending Live…"
                   : "Filing…"
                 : walletConnected
-                  ? `${tradeMode === "elysium" ? "Elysium" : "Paper"} ${long ? "long" : "short"} ${market?.symbol ?? ""}`
+                  ? `${modeLabel} ${long ? "long" : "short"} ${market?.symbol ?? ""}`
                   : "Start trading"}
             </button>
             <p className="text-[10px] leading-relaxed text-white/35">
-              {tradeMode === "elysium"
-                ? "Elysium mainnet book when contracts/RPC are set; same auto P&L + leverage. Falls back to local Elysium sim if chain is offline."
-                : "Paper fills are local. Marks & activity from Hyperliquid — no mainnet risk."}
+              {live
+                ? "Live = Elysium mainnet book. Same leverage P&L, hard floor, +100% TP, and term auto-close as Paper. On-chain when RPC/contracts are up; otherwise local Live book."
+                : "Paper = local sim. Same rules as Live. Marks & tape from Hyperliquid — no mainnet risk."}
             </p>
           </div>
         </aside>
@@ -550,11 +560,11 @@ export function TerminalBoard() {
           <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
             <div>
               <h2 className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/45">
-                {tradeMode === "elysium" ? "Elysium" : "Paper"} positions
+                {modeLabel} positions
               </h2>
               <p className="mt-0.5 text-[11px] text-white/35">
                 {walletConnected
-                  ? `${openBook.length} open · auto P&L · ${tradeMode}`
+                  ? `${openBook.length} open · auto P&L · floor · TP · term`
                   : "Connect to see your book"}
               </p>
             </div>
@@ -572,7 +582,7 @@ export function TerminalBoard() {
             <PositionsTable
               positions={walletConnected ? positions : []}
               compact
-              emptyHint="Paper long or short above — it shows here."
+              emptyHint={`${modeLabel} long or short above — it shows here.`}
             />
           </div>
         </DeskPanel>

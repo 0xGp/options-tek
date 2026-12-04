@@ -7,7 +7,7 @@ import { useHasHydrated, useTradeStore } from "@/store/tradeStore";
 
 const CENTER = [
   { href: "/", label: "Home" },
-  { href: "/terminal", label: "Paper trade" },
+  { href: "/terminal", label: "Terminal" },
   { href: "/positions", label: "P&L" },
 ];
 
@@ -110,7 +110,7 @@ function SiteNavShell({ pathname }: { pathname: string }) {
             className="cta-btn cta-btn--light"
           >
             <span className="cta-btn__label">
-              {showWallet ? `Paper · ${walletLabel}` : "Paper trade"}
+              {showWallet ? `Trade · ${walletLabel}` : "Connect"}
             </span>
             <span className="cta-btn__icon" aria-hidden>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">

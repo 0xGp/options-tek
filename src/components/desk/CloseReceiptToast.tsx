@@ -27,7 +27,9 @@ export function CloseReceiptToast() {
         ? "Auto · term ended"
         : reason === "take_profit"
           ? "Auto · take profit"
-          : "Paper close";
+          : lastClose.venue === "elysium"
+            ? "Live close"
+            : "Paper close";
 
   return (
     <div

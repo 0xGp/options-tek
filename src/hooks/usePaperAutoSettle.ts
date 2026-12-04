@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { useTradeStore } from "@/store/tradeStore";
 
 /**
- * Keeps paper positions alive: every second recalculates P&L triggers
- * and auto-closes on floor / take-profit / term expiry.
+ * Desk auto-settle for Paper and Live books:
+ * every second recalculates P&L and closes on floor / take-profit / term.
  */
 export function usePaperAutoSettle(enabled = true) {
   const autoSettle = useTradeStore((s) => s.autoSettle);

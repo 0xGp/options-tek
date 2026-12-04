@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 
 const COMPANY = [
   { href: "/", label: "Home" },
-  { href: "/terminal", label: "Paper trade" },
+  { href: "/terminal", label: "Terminal" },
   { href: "/positions", label: "P&L" },
   { href: "/#desk", label: "Desk" },
 ];
@@ -14,7 +14,7 @@ const PRODUCT = [
   { href: "/terminal", label: "Open terminal" },
   { href: "/#stack", label: "Trading stack" },
   { href: "/#scroll-demo", label: "BTC tape" },
-  { href: "/positions", label: "Paper P&L" },
+  { href: "/positions", label: "Paper / Live P&L" },
 ];
 
 const MEDIA = [
