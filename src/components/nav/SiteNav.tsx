@@ -110,16 +110,14 @@ export function SiteNav() {
 
 function Mark() {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-      <rect x="1" y="1" width="4" height="4" fill="currentColor" />
-      <rect x="7" y="1" width="4" height="4" fill="currentColor" opacity="0.55" />
-      <rect x="13" y="1" width="4" height="4" fill="currentColor" />
-      <rect x="1" y="7" width="4" height="4" fill="currentColor" opacity="0.55" />
-      <rect x="7" y="7" width="4" height="4" fill="currentColor" />
-      <rect x="13" y="7" width="4" height="4" fill="currentColor" opacity="0.55" />
-      <rect x="1" y="13" width="4" height="4" fill="currentColor" />
-      <rect x="7" y="13" width="4" height="4" fill="currentColor" opacity="0.55" />
-      <rect x="13" y="13" width="4" height="4" fill="currentColor" />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/brand/xperp-mark-mono.svg"
+      alt=""
+      width={18}
+      height={18}
+      className="brightness-0 invert"
+      aria-hidden
+    />
   );
 }
