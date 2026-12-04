@@ -2,14 +2,39 @@
 
 import { ReactLenis, useLenis } from "lenis/react";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { AosInit } from "@/components/motion/AosInit";
 
 /**
  * scroll-experience: enhance native scroll (Lenis) on marketing pages.
  * Desk routes keep native wheel so each panel scrolls independently.
+ *
+ * Pathname is read inside Suspense so dynamic routes can prerender.
  */
 export function SmoothScroll({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<NativeScroll>{children}</NativeScroll>}>
+      <SmoothScrollInner>{children}</SmoothScrollInner>
+    </Suspense>
+  );
+}
+
+function NativeScroll({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <AosInit />
+      {children}
+    </>
+  );
+}
+
+function SmoothScrollInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [reduce, setReduce] = useState(false);
   const deskRoute =
@@ -26,12 +51,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
   }, []);
 
   if (reduce || deskRoute) {
-    return (
-      <>
-        <AosInit />
-        {children}
-      </>
-    );
+    return <NativeScroll>{children}</NativeScroll>;
   }
 
   return (

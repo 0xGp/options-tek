@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useTradeStore } from "@/store/tradeStore";
 
 const CENTER = [
@@ -12,7 +12,19 @@ const CENTER = [
 ];
 
 export function SiteNav() {
+  return (
+    <Suspense fallback={<SiteNavShell pathname="/" />}>
+      <SiteNavInner />
+    </Suspense>
+  );
+}
+
+function SiteNavInner() {
   const pathname = usePathname();
+  return <SiteNavShell pathname={pathname} />;
+}
+
+function SiteNavShell({ pathname }: { pathname: string }) {
   const walletConnected = useTradeStore((s) => s.walletConnected);
   const connectWallet = useTradeStore((s) => s.connectWallet);
   const disconnectWallet = useTradeStore((s) => s.disconnectWallet);
