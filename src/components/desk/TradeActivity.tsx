@@ -37,7 +37,9 @@ export function TradeActivity({
         setRows(data.trades ?? []);
         setStatus("live");
       } catch {
-        if (!cancelled) setStatus("error");
+        if (cancelled) return;
+        // Keep last good tape on transient HL/Vercel blips instead of blanking the desk.
+        setStatus((prev) => (prev === "live" ? "live" : "error"));
       }
     };
 

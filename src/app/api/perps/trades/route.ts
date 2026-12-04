@@ -28,6 +28,7 @@ export async function GET(req: NextRequest) {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ type: "recentTrades", coin }),
       cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
     });
     if (!res.ok) {
       return NextResponse.json(

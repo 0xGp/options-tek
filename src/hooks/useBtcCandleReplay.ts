@@ -25,14 +25,16 @@ export function useBtcCandleReplay(
 
     (async () => {
       try {
+        const coin = pair.replace(/USDT$/i, "").replace(/USD$/i, "") || "BTC";
         const res = await fetch(
-          `/api/btc-candles?symbol=${encodeURIComponent(pair)}`,
+          `/api/btc-candles?coin=${encodeURIComponent(coin)}&symbol=${encodeURIComponent(pair)}`,
         );
         if (!res.ok) throw new Error("bad status");
         const data = (await res.json()) as {
           candles: Candle[];
           from: number;
           to: number;
+          source?: string;
         };
         if (cancelled) return;
         if (!data.candles?.length) throw new Error("empty");
@@ -41,8 +43,13 @@ export function useBtcCandleReplay(
         const start = Math.max(windowSize, Math.floor(data.candles.length * 0.35));
         cursorRef.current = start;
         setCandles(data.candles.slice(Math.max(0, start - windowSize), start));
-        setStatus("live");
-        setRangeLabel(`${fmtDay(data.from)} → ${fmtDay(data.to)}`);
+        const live = data.source !== "fallback";
+        setStatus(live ? "live" : "fallback");
+        setRangeLabel(
+          live
+            ? `${fmtDay(data.from)} → ${fmtDay(data.to)}`
+            : "Illustrative path",
+        );
       } catch {
         if (cancelled) return;
         const fallback = seedCandles(90);

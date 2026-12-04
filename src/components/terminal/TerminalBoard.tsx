@@ -58,7 +58,7 @@ export function TerminalBoard() {
   const [marketsOpen, setMarketsOpen] = useState(true);
 
   const market = selected ?? filtered[0] ?? null;
-  const pair = market?.pair ?? "BTCUSDT";
+  const pair = market?.pair ?? (market ? `${market.symbol}USDT` : "BTCUSDT");
   const maxLev = market?.maxLeverage ?? 20;
 
   const {

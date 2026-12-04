@@ -86,7 +86,7 @@ export async function GET() {
           szDecimals: u.szDecimals,
           onlyIsolated: Boolean(u.onlyIsolated),
           source: "hyperliquid" as const,
-          pair: binancePair(u.name),
+          pair: binancePair(u.name) ?? `${u.name}USDT`,
         } satisfies PerpMarketDto;
       })
       .filter(Boolean)
