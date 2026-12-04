@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { useTradeStore } from "@/store/tradeStore";
+import { useHasHydrated, useTradeStore } from "@/store/tradeStore";
 
 const CENTER = [
   { href: "/", label: "Home" },
@@ -12,8 +12,9 @@ const CENTER = [
 ];
 
 export function SiteNav() {
+  // Neutral fallback: no active link, glass chrome — matches desk routes during prerender.
   return (
-    <Suspense fallback={<SiteNavShell pathname="/" />}>
+    <Suspense fallback={<SiteNavShell pathname="" />}>
       <SiteNavInner />
     </Suspense>
   );
@@ -21,15 +22,21 @@ export function SiteNav() {
 
 function SiteNavInner() {
   const pathname = usePathname();
-  return <SiteNavShell pathname={pathname} />;
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  // Defer pathname-dependent chrome until mount so SSR/fallback HTML matches.
+  return <SiteNavShell pathname={ready ? pathname : ""} />;
 }
 
 function SiteNavShell({ pathname }: { pathname: string }) {
+  const hydrated = useHasHydrated();
   const walletConnected = useTradeStore((s) => s.walletConnected);
+  const walletLabel = useTradeStore((s) => s.walletLabel);
   const connectWallet = useTradeStore((s) => s.connectWallet);
   const disconnectWallet = useTradeStore((s) => s.disconnectWallet);
   const home = pathname === "/";
   const [scrolled, setScrolled] = useState(false);
+  const showWallet = hydrated && walletConnected;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
@@ -38,8 +45,9 @@ function SiteNavShell({ pathname }: { pathname: string }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const glass = scrolled || !home;
-  const lightText = home && !scrolled;
+  // Until pathname is ready, keep glass chrome (safe default for /terminal,/positions).
+  const glass = !pathname || scrolled || !home;
+  const lightText = Boolean(pathname) && home && !scrolled;
 
   return (
     <header
@@ -74,9 +82,11 @@ function SiteNavShell({ pathname }: { pathname: string }) {
         >
           {CENTER.map((link) => {
             const active =
-              link.href === "/"
+              Boolean(pathname) &&
+              (link.href === "/"
                 ? pathname === "/"
-                : pathname === link.href || pathname.startsWith(`${link.href}/`);
+                : pathname === link.href ||
+                  pathname.startsWith(`${link.href}/`));
             return (
               <Link
                 key={link.href}
@@ -96,11 +106,11 @@ function SiteNavShell({ pathname }: { pathname: string }) {
         <div className="flex shrink-0 items-center">
           <button
             type="button"
-            onClick={walletConnected ? disconnectWallet : connectWallet}
+            onClick={showWallet ? disconnectWallet : connectWallet}
             className="cta-btn cta-btn--light"
           >
             <span className="cta-btn__label">
-              {walletConnected ? "Paper · 0x…a4f2" : "Paper trade"}
+              {showWallet ? `Paper · ${walletLabel}` : "Paper trade"}
             </span>
             <span className="cta-btn__icon" aria-hidden>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">

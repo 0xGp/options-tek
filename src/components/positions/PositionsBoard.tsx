@@ -11,12 +11,14 @@ import { TradeActivity } from "@/components/desk/TradeActivity";
 import { usePaperAutoSettle } from "@/hooks/usePaperAutoSettle";
 import { formatUsd } from "@/lib/markets";
 import {
+  useHasHydrated,
   useModePositions,
   usePositionsPnl,
   useTradeStore,
 } from "@/store/tradeStore";
 
 export function PositionsBoard() {
+  const hydrated = useHasHydrated();
   const walletConnected = useTradeStore((s) => s.walletConnected);
   const walletLabel = useTradeStore((s) => s.walletLabel);
   const tradeMode = useTradeStore((s) => s.tradeMode);
@@ -25,13 +27,16 @@ export function PositionsBoard() {
   const { open, unrealized, realized, total } = usePositionsPnl();
   usePaperAutoSettle(true);
 
+  const mode = hydrated ? tradeMode : "paper";
+  const connected = hydrated && walletConnected;
+
   return (
     <>
     <CloseReceiptToast />
     <DeskChrome
-      title={tradeMode === "elysium" ? "Elysium P&L" : "Paper P&L"}
+      title={mode === "elysium" ? "Elysium P&L" : "Paper P&L"}
       subtitle={
-        tradeMode === "elysium"
+        mode === "elysium"
           ? "Elysium mainnet book — same auto close + leverage P&L. Green = credit."
           : "Paper book with Hyperliquid marks. Green = credit / profit."
       }
@@ -44,7 +49,7 @@ export function PositionsBoard() {
           >
             Trade
           </Link>
-          {!walletConnected ? (
+          {!connected ? (
             <button
               type="button"
               onClick={connectWallet}
@@ -63,26 +68,24 @@ export function PositionsBoard() {
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Stat
           label="Unrealized"
-          value={<PnlBadge value={walletConnected ? unrealized : 0} size="lg" />}
+          value={<PnlBadge value={connected ? unrealized : 0} size="lg" />}
         />
         <Stat
           label="Realized"
-          value={<PnlBadge value={walletConnected ? realized : 0} size="lg" />}
+          value={<PnlBadge value={connected ? realized : 0} size="lg" />}
         />
         <Stat
           label="Open margin"
           value={
             <span className="text-[22px] font-semibold tabular-nums text-white">
               {formatUsd(
-                walletConnected
-                  ? open.reduce((s, p) => s + p.margin, 0)
-                  : 0,
+                connected ? open.reduce((s, p) => s + p.margin, 0) : 0,
                 0,
               )}
             </span>
           }
           hint={
-            walletConnected
+            connected
               ? `${open.length} open · net ${total >= 0 ? "credit" : "debit"}`
               : "Connect to load book"
           }
@@ -96,11 +99,11 @@ export function PositionsBoard() {
               Your book
             </h2>
             <span className="text-[11px] text-white/35">
-              {walletConnected ? `${positions.length} rows` : "Locked"}
+              {connected ? `${positions.length} rows` : "Locked"}
             </span>
           </header>
           <div className="desk-scroll min-h-0 flex-1" data-lenis-prevent>
-            <PositionsTable positions={positions} />
+            <PositionsTable positions={connected ? positions : []} />
           </div>
         </DeskPanel>
 

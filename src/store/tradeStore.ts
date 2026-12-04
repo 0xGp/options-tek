@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { TradeMode } from "@/lib/deployments";
@@ -64,6 +65,8 @@ type TradeState = {
   setDays: (days: number) => void;
   setStrikeMode: (mode: "atm" | "custom") => void;
   setStrike: (strike: number) => void;
+  /** Update ATM strike without flipping strikeMode to custom. */
+  syncAtmStrike: (strike: number) => void;
   setBudget: (budget: number) => void;
   setHardFloor: (on: boolean) => void;
   connectWallet: () => void;
@@ -131,6 +134,7 @@ export const useTradeStore = create<TradeState>()(
           };
         }),
       setStrike: (strike) => set({ strike, strikeMode: "custom" }),
+      syncAtmStrike: (strike) => set({ strike }),
       setBudget: (budget) => set({ budget }),
       setHardFloor: (hardFloor) => set({ hardFloor }),
       connectWallet: () => set({ walletConnected: true }),
@@ -190,31 +194,41 @@ export const useTradeStore = create<TradeState>()(
       updateMarks: (marks) => {
         set((s) => {
           let lastClose = s.lastClose;
+          let changed = false;
           const now = Date.now();
           const positions = s.positions.map((p) => {
             if (p.status !== "open") return p;
             const m = marks[p.symbol] ?? marks[p.market];
-            const withMark =
-              m && m > 0
-                ? {
-                    ...p,
-                    venue: p.venue ?? "paper",
-                    mark: m,
-                    notional: p.margin * Math.max(1, p.leverage),
-                  }
-                : { ...p, venue: p.venue ?? "paper" };
+            const nextMark = m && m > 0 ? m : p.mark;
+            const withMark = {
+              ...p,
+              venue: p.venue ?? ("paper" as TradeVenue),
+              mark: nextMark,
+              notional: p.margin * Math.max(1, p.leverage),
+            };
+            if (
+              withMark.mark !== p.mark ||
+              withMark.notional !== p.notional ||
+              withMark.venue !== p.venue
+            ) {
+              changed = true;
+            }
             const reason = autoCloseReason(withMark, now);
             if (!reason) return withMark;
+            changed = true;
             const settled = settleClose(withMark, withMark.mark, reason);
             lastClose = toReceipt(withMark, settled);
             return { ...withMark, ...settled };
           });
+          if (!changed && lastClose === s.lastClose) return s;
           return { positions, lastClose };
         });
       },
       autoSettle: (now = Date.now()) => {
         const open = get().positions.filter((p) => p.status === "open");
         if (open.length === 0) return;
+        const due = open.some((p) => autoCloseReason(p, now));
+        if (!due) return;
         set((s) => {
           let lastClose = s.lastClose;
           const positions = s.positions.map((p) => {
@@ -296,23 +310,36 @@ export function useQuote() {
   };
 }
 
+/** Wait for persist rehydrate so SSR HTML matches the first client paint. */
+export function useHasHydrated() {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    setHydrated(true);
+    return useTradeStore.persist.onFinishHydration(() => setHydrated(true));
+  }, []);
+  return hydrated;
+}
+
 export function useModePositions() {
   const tradeMode = useTradeStore((s) => s.tradeMode);
+  // Select stable refs only — never `.filter()` inside the selector (new array → React #185).
   const positions = useTradeStore((s) => s.positions);
   return positions.filter((p) => (p.venue ?? "paper") === tradeMode);
 }
 
 export function useOpenPositions() {
-  return useTradeStore((s) => s.positions.filter((p) => p.status === "open"));
+  const positions = useTradeStore((s) => s.positions);
+  return positions.filter((p) => p.status === "open");
 }
 
 export function usePositionsPnl() {
   const tradeMode = useTradeStore((s) => s.tradeMode);
-  const positions = useTradeStore((s) =>
-    s.positions.filter((p) => (p.venue ?? "paper") === tradeMode),
+  const positions = useTradeStore((s) => s.positions);
+  const modePositions = positions.filter(
+    (p) => (p.venue ?? "paper") === tradeMode,
   );
-  const open = positions.filter((p) => p.status === "open");
-  const closed = positions.filter((p) => p.status !== "open");
+  const open = modePositions.filter((p) => p.status === "open");
+  const closed = modePositions.filter((p) => p.status !== "open");
   const unrealized = open.reduce((sum, p) => sum + unrealizedPnl(p), 0);
   const realized = closed.reduce((sum, p) => sum + (p.realizedPnl ?? 0), 0);
   return { open, closed, unrealized, realized, total: unrealized + realized };

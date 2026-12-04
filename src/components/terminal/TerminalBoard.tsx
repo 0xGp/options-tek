@@ -39,6 +39,7 @@ export function TerminalBoard() {
     setDays,
     setStrikeMode,
     setStrike,
+    syncAtmStrike,
     setBudget,
     setHardFloor,
     connectWallet,
@@ -105,10 +106,11 @@ export function TerminalBoard() {
     mark >= 1000 ? 0 : mark >= 10 ? 2 : mark >= 1 ? 4 : 6;
 
   useEffect(() => {
-    if (strikeMode === "atm" && mark > 0) {
-      setStrike(Number(mark.toFixed(priceDigits)));
-    }
-  }, [mark, market?.id, strikeMode, setStrike, priceDigits]);
+    if (strikeMode !== "atm" || mark <= 0) return;
+    const next = Number(mark.toFixed(priceDigits));
+    if (next === strike) return;
+    syncAtmStrike(next);
+  }, [mark, market?.id, strikeMode, strike, syncAtmStrike, priceDigits]);
 
   const long = side === "call";
   const sizeNotional = budget * leverage;

@@ -11,7 +11,7 @@ import {
   type Position,
   unrealizedPnl,
 } from "@/lib/positions";
-import { useTradeStore } from "@/store/tradeStore";
+import { useHasHydrated, useTradeStore } from "@/store/tradeStore";
 
 export function PositionsTable({
   positions,
@@ -22,10 +22,12 @@ export function PositionsTable({
   emptyHint?: string;
   compact?: boolean;
 }) {
+  const hydrated = useHasHydrated();
   const walletConnected = useTradeStore((s) => s.walletConnected);
   const connectWallet = useTradeStore((s) => s.connectWallet);
   const closePosition = useTradeStore((s) => s.closePosition);
   const [now, setNow] = useState(0);
+  const connected = hydrated && walletConnected;
 
   useEffect(() => {
     setNow(Date.now());
@@ -33,7 +35,7 @@ export function PositionsTable({
     return () => window.clearInterval(id);
   }, []);
 
-  if (!walletConnected) {
+  if (!connected) {
     return (
       <div className="flex flex-col items-start gap-3 px-4 py-8">
         <p className="max-w-[36ch] text-[13px] text-white/50">

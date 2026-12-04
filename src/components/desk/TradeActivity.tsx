@@ -126,6 +126,8 @@ function ActivityRow({ row }: { row: LiveTrade }) {
 }
 
 function relativeTime(at: number): string {
+  // Client-only relative clock — avoid Date.now during SSR/hydration.
+  if (typeof window === "undefined") return "just now";
   const sec = Math.max(0, Math.floor((Date.now() - at) / 1000));
   if (sec < 60) return `${sec}s ago`;
   const min = Math.floor(sec / 60);
